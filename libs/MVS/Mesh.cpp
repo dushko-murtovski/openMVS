@@ -907,6 +907,11 @@ void Mesh::Clean(float fDecimate, float fSpurious, bool bRemoveSpikes, unsigned 
 			if (spikeVerts.empty())
 				break;
 			for (CLEAN::vertex_descriptor vd : spikeVerts) {
+				// removing an earlier spike's face also removes its other vertices left without faces;
+				// such a vertex must not be touched: its halfedge now stores the free-list link, so it
+				// would either remove faces of an unrelated vertex or loop for ever on a removed halfedge
+				if (sm.is_removed(vd))
+					continue;
 				if (sm.is_isolated(vd)) {
 					sm.remove_vertex(vd);
 					continue;
