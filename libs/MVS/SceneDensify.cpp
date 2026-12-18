@@ -2132,11 +2132,17 @@ bool Scene::ComputeDepthMaps(DenseDepthMapData& data)
 	#ifdef _USE_CUDA
 	// initialize CUDA
 	if (!SEACAVE::CUDA::isCpuRequested(SEACAVE::CUDA::desiredDeviceIDs) && data.nFusionMode >= 0) {
-		data.depthMaps.pmCUDA = new MVS::CUDA::PatchMatch();
+		// find a device before making the CUDA PatchMatch: its constructor creates a CUDA stream
+		// and ends the program when that fails, so on a computer without a usable NVIDIA GPU
+		// (or driver) the CPU path below was never reached
 		if (SEACAVE::CUDA::devices.IsEmpty())
-			data.depthMaps.pmCUDA.Release();
-		else
+			SEACAVE::CUDA::initDevices(SEACAVE::CUDA::desiredDeviceIDs);
+		if (SEACAVE::CUDA::devices.IsEmpty()) {
+			VERBOSE("No usable CUDA device: depth-maps are estimated on the CPU");
+		} else {
+			data.depthMaps.pmCUDA = new MVS::CUDA::PatchMatch();
 			data.depthMaps.pmCUDA->Init(false);
+		}
 	}
 	#endif // _USE_CUDA
 
